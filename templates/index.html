@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Submit Request - Student Portal</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📝 Submit Request</h1>
+            <p class="subtitle">Student Portal</p>
+        </header>
+
+        <main>
+            <!-- Request Status Lookup Section -->
+            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 25px; border-radius: 12px; margin-bottom: 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                <h3 style="color: white; margin: 0 0 20px 0; font-size: 20px; font-weight: 600;">🔍 Check Request Status</h3>
+                
+                <div style="display: grid; grid-template-columns: 1fr auto; gap: 12px;">
+                    <input 
+                        type="text" 
+                        id="request_id_lookup" 
+                        placeholder="Enter Request ID (e.g. 1, 2, 3...)"
+                        style="
+                            width: 100%;
+                            padding: 16px 20px;
+                            font-size: 18px;
+                            font-weight: 600;
+                            color: #000000;
+                            background-color: #FFFFFF;
+                            border: 3px solid #FFFFFF;
+                            border-radius: 8px;
+                            box-sizing: border-box;
+                            outline: none;
+                        "
+                        onfocus="this.style.borderColor='#4CAF50'; this.style.boxShadow='0 0 0 3px rgba(76,175,80,0.2)'"
+                        onblur="this.style.borderColor='#FFFFFF'; this.style.boxShadow='none'"
+                    />
+                    
+                    <button 
+                        type="button"
+                        onclick="checkRequestStatus()"
+                        style="
+                            padding: 16px 28px;
+                            font-size: 16px;
+                            font-weight: bold;
+                            color: #667eea;
+                            background-color: #FFFFFF;
+                            border: none;
+                            border-radius: 8px;
+                            cursor: pointer;
+                            white-space: nowrap;
+                            transition: all 0.3s;
+                        "
+                        onmouseover="this.style.backgroundColor='#4CAF50'; this.style.color='#FFFFFF'"
+                        onmouseout="this.style.backgroundColor='#FFFFFF'; this.style.color='#667eea'"
+                    >
+                        Check Status
+                    </button>
+                </div>
+                
+                <div id="statusResult" style="margin-top: 20px; background: white; padding: 20px; border-radius: 8px; display: none;"></div>
+            </div>
+
+            <!-- Request Submission Form -->
+            <h3 style="margin: 30px 0 20px 0; color: #333; font-size: 20px;">📄 Submit New Request</h3>
+            
+            <form id="requestForm" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="student_name">Full Name *</label>
+                    <input type="text" id="student_name" name="student_name" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="student_id">Student ID *</label>
+                    <input type="text" id="student_id" name="student_id" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="department">Department *</label>
+                    <select id="department" name="department" required>
+                        <option value="">Select Department</option>
+                        <option value="Computer Science">Computer Science</option>
+                        <option value="Electronics">Electronics</option>
+                        <option value="Mechanical">Mechanical</option>
+                        <option value="Civil">Civil</option>
+                        <option value="Electrical">Electrical</option>
+                        <option value="Chemical">Chemical</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="subject">Subject *</label>
+                    <input type="text" id="subject" name="subject" placeholder="Brief title of your request" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="description">Description *</label>
+                    <textarea id="description" name="description" rows="4" placeholder="Provide detailed information about your request" required></textarea>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="leave_datetime">Leave Date & Time *</label>
+                        <input type="datetime-local" id="leave_datetime" name="leave_datetime" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="return_datetime">Return Date & Time (Optional)</label>
+                        <input type="datetime-local" id="return_datetime" name="return_datetime">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="contact_number">Contact Number *</label>
+                    <input type="tel" id="contact_number" name="contact_number" pattern="[0-9]{10}" required>
+                    <small>10-digit mobile number</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="attachment">Attachment (Optional)</label>
+                    <input type="file" id="attachment" name="attachment" accept=".pdf,.jpg,.jpeg,.png">
+                    <small>Max 5MB - PDF, JPG, PNG only</small>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Submit Request</button>
+            </form>
+
+            <div id="message" class="message" style="display: none;"></div>
+        </main>
+
+        <footer>
+            <nav class="bottom-nav">
+                <a href="{{ url_for('index') }}" class="active">Submit</a>
+                <a href="{{ url_for('coordinator') }}">Coordinator</a>
+                <a href="{{ url_for('hod') }}">HOD</a>
+                <a href="{{ url_for('view') }}">View All</a>
+            </nav>
+        </footer>
+    </div>
+
+    <script>
+        document.getElementById('requestForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const messageDiv = document.getElementById('message');
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            
+            // Debug: Log form data
+            console.log('Submitting form data:');
+            for (let [key, value] of formData.entries()) {
+                console.log(key + ':', value);
+            }
+            
+            // Disable submit button
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+            
+            try {
+                const response = await fetch('/api/submit', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                messageDiv.style.display = 'block';
+                
+                if (result.success) {
+                    messageDiv.className = 'message success';
+                    messageDiv.textContent = '✓ ' + result.message + ' (ID: ' + result.request_id + ')';
+                    e.target.reset();
+                } else {
+                    messageDiv.className = 'message error';
+                    messageDiv.textContent = '✗ ' + result.message;
+                }
+            } catch (error) {
+                messageDiv.style.display = 'block';
+                messageDiv.className = 'message error';
+                messageDiv.textContent = '✗ Failed to submit request. Please try again.';
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit Request';
+                
+                // Auto-hide message after 5 seconds
+                setTimeout(() => {
+                    messageDiv.style.display = 'none';
+                }, 5000);
+            }
+        });
+        
+        // Check request status function
+        async function checkRequestStatus() {
+            const requestId = document.getElementById('request_id_lookup').value.trim();
+            const resultDiv = document.getElementById('statusResult');
+            
+            if (!requestId || requestId <= 0) {
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = '<p style="color: #f44336; margin: 0;"><strong>⚠️ Please enter a valid Request ID</strong></p>';
+                return;
+            }
+            
+            try {
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = '<p style="margin: 0; color: #666;">⏳ Loading...</p>';
+                
+                const response = await fetch(`/api/request/${requestId}`);
+                const result = await response.json();
+                
+                if (result.success && result.request) {
+                    const req = result.request;
+                    const statusColor = {
+                        'pending': '#ff9800',
+                        'coordinator_approved': '#2196F3',
+                        'approved': '#4CAF50',
+                        'rejected': '#f44336'
+                    }[req.status] || '#666';
+                    
+                    const statusText = {
+                        'pending': 'Pending Coordinator Review',
+                        'coordinator_approved': 'Approved by Coordinator - Pending HOD Review',
+                        'approved': 'Fully Approved ✓',
+                        'rejected': 'Rejected ✗'
+                    }[req.status] || req.status;
+                    
+                    resultDiv.innerHTML = `
+                        <div style="border-left: 4px solid ${statusColor}; padding-left: 12px;">
+                            <h4 style="margin: 0 0 10px 0; color: #333;">Request #${req.id} - ${req.subject}</h4>
+                            <p style="margin: 5px 0;"><strong>Student:</strong> ${req.student_name} (${req.student_id})</p>
+                            <p style="margin: 5px 0;"><strong>Department:</strong> ${req.department}</p>
+                            <p style="margin: 5px 0;"><strong>Status:</strong> <span style="color: ${statusColor}; font-weight: bold;">${statusText}</span></p>
+                            <p style="margin: 5px 0;"><strong>Submitted:</strong> ${formatDateTime(req.created_at)}</p>
+                            ${req.coordinator_remarks ? `<p style="margin: 5px 0;"><strong>Coordinator Remarks:</strong> ${req.coordinator_remarks}</p>` : ''}
+                            ${req.hod_remarks ? `<p style="margin: 5px 0;"><strong>HOD Remarks:</strong> ${req.hod_remarks}</p>` : ''}
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<p style="color: #f44336; margin: 0;"><strong>❌ Request #${requestId} not found</strong></p>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = '<p style="color: #f44336; margin: 0;"><strong>⚠️ Error loading request status</strong></p>';
+            }
+        }
+        
+        function formatDateTime(datetime) {
+            if (!datetime) return 'N/A';
+            const dt = new Date(datetime);
+            return dt.toLocaleString('en-IN', { 
+                year: 'numeric', 
+                month: 'short', 
+                day: 'numeric', 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+        }
+        
+        // Allow Enter key to trigger status check
+        document.getElementById('request_id_lookup').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                checkRequestStatus();
+            }
+        });
+        
+        // Set minimum datetime to now
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset()); // Adjust for timezone
+        const nowString = now.toISOString().slice(0, 16);
+        document.getElementById('leave_datetime').setAttribute('min', nowString);
+        document.getElementById('return_datetime').setAttribute('min', nowString);
+        
+        // Update return datetime minimum when leave datetime changes
+        document.getElementById('leave_datetime').addEventListener('change', (e) => {
+            document.getElementById('return_datetime').setAttribute('min', e.target.value);
+        });
+    </script>
+</body>
+</html>

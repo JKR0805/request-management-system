@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>View Requests - Request Management</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📋 All Requests</h1>
+            <p class="subtitle">View & Track Status</p>
+        </header>
+
+        <main>
+            <!-- Filter Buttons -->
+            <div class="filter-buttons">
+                <button class="filter-btn active" onclick="filterRequests('all')">All</button>
+                <button class="filter-btn" onclick="filterRequests('pending')">Pending</button>
+                <button class="filter-btn" onclick="filterRequests('coordinator_approved')">Coord. Approved</button>
+                <button class="filter-btn" onclick="filterRequests('approved')">Approved</button>
+                <button class="filter-btn" onclick="filterRequests('rejected')">Rejected</button>
+            </div>
+
+            <div id="requestsList">
+                <div class="loading">Loading requests</div>
+            </div>
+        </main>
+
+        <footer>
+            <nav class="bottom-nav">
+                <a href="{{ url_for('index') }}">Submit</a>
+                <a href="{{ url_for('coordinator') }}">Coordinator</a>
+                <a href="{{ url_for('hod') }}">HOD</a>
+                <a href="{{ url_for('view') }}" class="active">View All</a>
+            </nav>
+        </footer>
+    </div>
+
+    <script>
+        let allRequests = [];
+        let currentFilter = 'all';
+
+        async function loadRequests() {
+            try {
+                const response = await fetch('/api/requests');
+                allRequests = await response.json();
+                displayRequests();
+            } catch (error) {
+                document.getElementById('requestsList').innerHTML = 
+                    '<div class="empty-state"><div class="empty-state-icon">⚠️</div><p>Failed to load requests</p></div>';
+            }
+        }
+
+        function filterRequests(filter) {
+            currentFilter = filter;
+            
+            // Update button states
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            displayRequests();
+        }
+
+        function displayRequests() {
+            let filteredRequests = allRequests;
+            
+            if (currentFilter !== 'all') {
+                filteredRequests = allRequests.filter(req => req.status === currentFilter);
+            }
+
+            const container = document.getElementById('requestsList');
+            
+            if (filteredRequests.length === 0) {
+                container.innerHTML = 
+                    '<div class="empty-state"><div class="empty-state-icon">📭</div><p>No requests found</p></div>';
+                return;
+            }
+
+            container.innerHTML = filteredRequests.map(req => `
+                <div class="request-card">
+                    <div class="request-header">
+                        <div>
+                            <div class="request-id">#${req.id}</div>
+                            <div class="request-name">${req.student_name}</div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            ${req.status === 'approved' ? '<span style="font-size: 32px; color: #4CAF50;">✓</span>' : ''}
+                            ${req.status === 'rejected' ? '<span style="font-size: 32px; color: #f44336;">✗</span>' : ''}
+                            <span class="status-badge status-${req.status}">${formatStatus(req.status)}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="request-info">
+                        <strong>ID:</strong> ${req.student_id} | <strong>Dept:</strong> ${req.department}
+                    </div>
+                    
+                    <div class="request-info">
+                        <strong>Subject:</strong> ${req.subject}
+                    </div>
+                    
+                    <div class="request-info">
+                        <strong>Description:</strong> ${req.description}
+                    </div>
+                    
+                    <div class="request-dates">
+                        ${req.leave_datetime ? `📅 Leave: ${formatDateTime(req.leave_datetime)}<br>` : ''}
+                        ${req.return_datetime ? `📅 Return: ${formatDateTime(req.return_datetime)}<br>` : ''}
+                        📞 ${req.contact_number}
+                    </div>
+                    
+                    ${req.attachment_path ? `
+                        <div class="request-info" style="margin-top: 10px; padding: 10px; background: #f0f8ff; border-radius: 4px;">
+                            <strong>📎 Attachment:</strong> 
+                            <a href="/uploads/${req.attachment_path}" target="_blank" style="color: #4CAF50; text-decoration: underline; font-weight: bold;">
+                                View File (${req.attachment_path.split('_').slice(1).join('_')})
+                            </a>
+                        </div>
+                    ` : ''}
+                    
+                    ${req.coordinator_remarks ? `
+                        <div class="remarks">
+                            <strong>Coordinator:</strong> ${req.coordinator_status || ''}<br>
+                            ${req.coordinator_remarks}
+                            <small>at ${req.coordinator_approved_at || ''}</small>
+                        </div>
+                    ` : ''}
+                    
+                    ${req.hod_remarks ? `
+                        <div class="remarks">
+                            <strong>HOD:</strong> ${req.hod_status || ''}<br>
+                            ${req.hod_remarks}
+                            <small>at ${req.hod_approved_at || ''}</small>
+                        </div>
+                    ` : ''}
+                    
+                    <div style="font-size: 12px; color: #999; margin-top: 10px;">
+                        Submitted: ${new Date(req.created_at).toLocaleString()}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function formatStatus(status) {
+            return status.replace(/_/g, ' ');
+        }
+
+        function formatDateTime(datetime) {
+            if (!datetime) return 'N/A';
+            const dt = new Date(datetime);
+            return dt.toLocaleString('en-IN', { 
+                year: 'numeric', 
+                month: 'short', 
+                day: 'numeric', 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+        }
+
+        // Load requests on page load
+        loadRequests();
+        setInterval(loadRequests, 30000); // Refresh every 30 seconds
+    </script>
+</body>
+</html>
