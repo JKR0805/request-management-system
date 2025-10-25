@@ -2,8 +2,6 @@
 
 A **Python Flask** web application for managing student requests with a multi-level approval workflow (Coordinator → HOD). 
 
-**Migrated from Java Servlets + SQLite** to provide a lightweight, Pythonic solution with production-ready MySQL backend.
-
 ---
 
 ## ✨ Features
